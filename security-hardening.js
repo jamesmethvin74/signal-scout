@@ -166,6 +166,23 @@ export function validateSecurityRequest(request) {
     return verdict(true);
   }
 
+  // EiBi was added to main after this security branch diverged. Keep its
+  // two approved read endpoints reachable without reopening unknown APIs.
+  if (path === '/api/eibi/status' || path === '/api/eibi/identify') {
+    if (!methodAllowed(method, ['GET', 'HEAD'])) return verdict(false, 405, 'Method not allowed');
+    if (url.searchParams.has('refresh')) return verdict(false, 400, 'Manual refresh is not public');
+    if (path === '/api/eibi/identify') {
+      if (!url.searchParams.has('frequency') || !presentNumber(url, 'frequency', 2300, 30000)) {
+        return verdict(false, 400, 'Invalid frequency');
+      }
+      const at = url.searchParams.get('at');
+      if (at && (at.length > 64 || !Number.isFinite(Date.parse(at)) || Math.abs(Date.parse(at) - Date.now()) > 45 * 86400000)) {
+        return verdict(false, 400, 'Invalid timestamp');
+      }
+    }
+    return verdict(true);
+  }
+
   // No legacy/new API route may silently inherit permissive access.
   return verdict(false, 404, 'Not found');
 }
@@ -210,11 +227,11 @@ export async function enforceAbuseLimits(request, env) {
     || path === '/api/zero-bench/bootstrap'
     || path === '/api/zero-bench/diagnostics';
 
-  if (!isSocket && !isControl && !isExplore) return verdict(true);
+  const isEiBi = path === '/api/eibi/status' || path === '/api/eibi/identify';
+  if (!isSocket && !isControl && !isExplore && !isEiBi) return verdict(true);
 
-  // This bucket covers every public Explore API call as one budget, not a
-  // different budget per endpoint. Fail closed before any D1/upstream work.
-  if (isExplore) {
+  // Share one existing budget across Explore and EiBi reads, before D1 or upstream work.
+  if (isExplore || isEiBi) {
     const explore = await checkLimiter(env?.EXPLORE_API_RATE_LIMITER, `explore|${clientIdentity(request)}`);
     if (explore.unavailable) return verdict(false, 503, 'Explore protection unavailable');
     if (!explore.success) return verdict(false, 429, 'Too many Explore requests');
@@ -254,7 +271,7 @@ export function applySecurityHeaders(response) {
   const headers = new Headers(response.headers);
   headers.set('content-security-policy', CSP);
   headers.set('x-content-type-options', 'nosniff');
-  headers.set('x-freqbeacon-security-policy', 'api-cost-guard-v1');
+  headers.set('x-freqbeacon-security-policy', 'api-cost-guard-v2');
   headers.set('referrer-policy', 'strict-origin-when-cross-origin');
   headers.set('permissions-policy', 'geolocation=(self), camera=(), microphone=(), payment=(), usb=()');
   headers.set('x-frame-options', 'DENY');

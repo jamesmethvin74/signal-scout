@@ -273,4 +273,26 @@ test('all Explore endpoints share a dedicated limiter and fail closed if missing
   assert.equal(blocked.status, 429);
 });
 
+test('approved EiBi reads stay accessible under fail-closed API policy', () => {
+  assert.equal(validateSecurityRequest(request('/api/eibi/status')).ok, true);
+  assert.equal(validateSecurityRequest(request('/api/eibi/identify?frequency=9955')).ok, true);
+  assert.equal(validateSecurityRequest(request('/api/eibi/identify?frequency=9955', { method: 'HEAD' })).ok, true);
+  assert.equal(validateSecurityRequest(request('/api/eibi/identify')).status, 400);
+  assert.equal(validateSecurityRequest(request('/api/eibi/identify?frequency=10')).status, 400);
+  assert.equal(validateSecurityRequest(request('/api/eibi/identify?frequency=9955&at=invalid')).status, 400);
+  assert.equal(validateSecurityRequest(request('/api/eibi/identify?frequency=9955&at=2000-01-01')).status, 400);
+  assert.equal(validateSecurityRequest(request('/api/eibi/status?refresh=1')).status, 400);
+  assert.equal(validateSecurityRequest(request('/api/eibi/status', { method: 'POST' })).status, 405);
+  assert.equal(validateSecurityRequest(request('/api/eibi/admin')).status, 404);
+});
+
+test('EiBi and Explore share the existing budget before database work', async () => {
+  const req = path => request(path, { headers: { 'CF-Connecting-IP': '198.51.100.94' } });
+  assert.equal((await enforceAbuseLimits(req('/api/eibi/status'), {})).status, 503);
+  const env = { EXPLORE_API_RATE_LIMITER: new FakeLimiter(2) };
+  assert.equal((await enforceAbuseLimits(req('/api/explore/status'), env)).ok, true);
+  assert.equal((await enforceAbuseLimits(req('/api/eibi/identify?frequency=9955'), env)).ok, true);
+  assert.equal((await enforceAbuseLimits(req('/api/eibi/status'), env)).status, 429);
+});
+
 console.log('FREQBEACON security hardening regression checks passed.');
