@@ -95,6 +95,8 @@ async function trustedReceiverRows(env) {
            observations
     FROM receivers
     WHERE trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+      AND snd_success=1 AND wf_success=1
+      AND last_tested_at=last_success_at AND consecutive_failures=0
     ORDER BY country,location,name,last_success_at DESC,health_score DESC
   `).bind(now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).all();
   return result?.results || [];
