@@ -390,6 +390,8 @@ async function trustedRows(env) {
     SELECT id,name,location,country,lat,lon,receiver_type AS receiverType,antenna
     FROM receivers
     WHERE trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+      AND snd_success=1 AND wf_success=1
+      AND last_tested_at=last_success_at AND consecutive_failures=0
     ORDER BY country,location,name
   `).bind(now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).all();
   return result.results || [];
@@ -405,6 +407,8 @@ async function trustedReceiver(env, receiverId) {
            receiver_type AS receiverType,antenna
     FROM receivers
     WHERE id=? AND trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+      AND snd_success=1 AND wf_success=1
+      AND last_tested_at=last_success_at AND consecutive_failures=0
     LIMIT 1
   `).bind(id, now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).first();
 }
