@@ -51,3 +51,12 @@ const partial = evaluateHealthTransition({ trusted: 1, history: '[1,1,1,1]', con
 assert.equal(partial.trusted, true);
 assert.equal(partial.success, false);
 assert.equal(partial.consecutiveFailures, 1);
+
+// Persisted Explore selection must not bypass the same latest-proof gate.
+const zeroSource = readFileSync(new URL('../receiver-health-d1.js', import.meta.url), 'utf8');
+for (const name of ['trustedRows', 'trustedReceiver']) {
+  const query = zeroSource.match(new RegExp('async function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?prepare\\(\\x60([\\s\\S]*?)\\x60\\)'))?.[1];
+  assert.ok(query, name);
+  assert.match(query, /snd_success=1 AND wf_success=1/);
+  assert.match(query, /last_tested_at=last_success_at AND consecutive_failures=0/);
+}
