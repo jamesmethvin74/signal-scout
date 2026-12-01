@@ -39,3 +39,24 @@ const ts = BigInt(proxySafeTimestamp('1700000000'));
 assert.ok((ts & (1n << 62n)) !== 0n, 'Cloudflare-safe session timestamp must use the Kiwi high-bit namespace');
 
 console.log('Receiver health backfill policy checks passed.');
+
+import { readFileSync } from 'node:fs';
+const workerSource = readFileSync(new URL('../worker-program-v19.js', import.meta.url), 'utf8');
+const eligibilitySql = workerSource.match(/async function trustedReceiverRows\(env\) \{[\s\S]*?prepare\(\x60([\s\S]*?)\x60\)/)?.[1];
+assert.ok(eligibilitySql);
+assert.match(eligibilitySql, /snd_success=1 AND wf_success=1/);
+assert.match(eligibilitySql, /last_tested_at=last_success_at AND consecutive_failures=0/);
+assert.match(eligibilitySql, /trusted=1 AND last_success_at>=\? AND last_discovered_at>=\?/);
+const partial = evaluateHealthTransition({ trusted: 1, history: '[1,1,1,1]', consecutive_failures: 0 }, failure);
+assert.equal(partial.trusted, true);
+assert.equal(partial.success, false);
+assert.equal(partial.consecutiveFailures, 1);
+
+// Persisted Explore selection must not bypass the same latest-proof gate.
+const zeroSource = readFileSync(new URL('../receiver-health-d1.js', import.meta.url), 'utf8');
+for (const name of ['trustedRows', 'trustedReceiver']) {
+  const query = zeroSource.match(new RegExp('async function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?prepare\\(\\x60([\\s\\S]*?)\\x60\\)'))?.[1];
+  assert.ok(query, name);
+  assert.match(query, /snd_success=1 AND wf_success=1/);
+  assert.match(query, /last_tested_at=last_success_at AND consecutive_failures=0/);
+}
