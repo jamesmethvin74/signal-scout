@@ -95,7 +95,8 @@
 
   function exactEyebrow(result) {
     const entry = result.entry;
-    if (entry.type === 'station' && entry.band === 'MW') return 'LIKELY STATION';
+    if (entry.type === 'station' && entry.band === 'MW')
+      return result.confidence === 'likely' ? 'LIKELY STATION' : 'CATALOGED AM CANDIDATE';
     if (entry.type === 'station' && (entry.band === 'SW' || entry.band === 'LW')) {
       if (result.confidence === 'likely') return 'LIKELY BROADCAST';
       if (result.confidence === 'cataloged') return 'CATALOGED BROADCAST';
@@ -165,6 +166,9 @@
     }
     if (Number.isFinite(result.distance)) details.push(`about ${Math.round(result.distance)} mi from receiver`);
     if (entry.classA) details.push('Class A / clear-channel');
+    if (entry.type === 'station' && entry.band === 'MW' && result.confidence !== 'likely') {
+      details.push('receiver location unavailable · station not confirmed');
+    }
     const schedule = scheduleLabel(entry, result.schedule);
     if (schedule) details.push(schedule);
     if (entry.target) details.push(`target: ${entry.target}`);
