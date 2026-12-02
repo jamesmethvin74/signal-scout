@@ -758,7 +758,7 @@
         .catch(() => null);
 
       const [receiverResponse, worldResponse, admin1] = await Promise.all([
-        fetch(RECEIVER_FEED, { headers: { accept: 'application/geo+json,application/json' } }),
+        fetch(RECEIVER_FEED, { cache: 'no-store', headers: { accept: 'application/geo+json,application/json' } }),
         fetch(WORLD_FEED, { mode: 'cors', cache: 'force-cache' }),
         admin1Promise
       ]);
