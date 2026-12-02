@@ -218,10 +218,10 @@ async function healthStatusResponse(request, env) {
     try { payload.directory = await kiwiDirectoryStatus(env); } catch {}
     payload.cadence = {
       directoryRefresh: 'authorized Kiwi .gz list, no more than once per hour',
-      bootstrap: `every minute until all ${BOOTSTRAP_TRUSTED_TARGET} trusted public receivers are qualified`,
+      bootstrap: `bounded 10-minute cycles until ${BOOTSTRAP_TRUSTED_TARGET} trusted public receivers are qualified`,
       bootstrapScreenBatch: SCREEN_BATCH_SIZE,
       bootstrapFullProofBatch: FULL_PROOF_BATCH_SIZE,
-      maintenance: `hourly at minute ${MAINTENANCE_MINUTE_UTC} UTC after bootstrap`,
+      maintenance: `every ${MAINTENANCE_EVERY_MINUTES} minutes after bootstrap`,
       maintenanceWork: 'trusted revalidation, promotion candidates, then screened reachable unqualified receivers',
       strictPromotion: 'two successful real SND+W/F observations remain required'
     };
