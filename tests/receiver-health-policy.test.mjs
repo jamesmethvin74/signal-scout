@@ -44,7 +44,7 @@ assert.match(selected,/WHERE id=\? AND \$\{VERIFIED_RECEIVER_SQL\}/);
 assert.match(summary,/SUM\(CASE WHEN \$\{VERIFIED_RECEIVER_SQL\}/);
 assert.match(directory,/return rows.length \|\| trustedOnly \? rows : staticFallbackReceivers\(\)/);
 assert.match(directory,/return trustedOnly \? null : staticFallbackReceivers/);
-assert.match(cron,/MAINTENANCE_EVERY_MINUTES = 5/);
+assert.match(cron,/MAINTENANCE_EVERY_MINUTES = 10/);
 assert.match(explore,/fetch\(RECEIVER_FEED, \{ cache: 'no-store'/);
 
 console.log('Strict fresh SDR eligibility, latest full proof, and fail-closed feed checks passed.');
