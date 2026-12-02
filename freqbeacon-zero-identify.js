@@ -181,6 +181,54 @@
     noteEl.textContent = `${engine.formatFrequency(result.frequencyKHz)} · local frequency guide`;
   }
 
+  function scheduleWindow(entry) {
+    return entry?.start && entry?.end
+      ? String(entry.start).padStart(4, '0') + '–' + String(entry.end).padStart(4, '0') + ' UTC'
+      : 'time not published';
+  }
+
+  function bandContext(result) {
+    return result?.guide?.range?.name || '';
+  }
+
+  function renderScheduled(result) {
+    const choices = result.candidates || [];
+    const first = choices[0];
+    if (!first) return renderNoSchedule(result);
+    const entry = first.entry;
+    const isOffAir = first.active === false;
+    eyebrowEl.textContent = isOffAir ? 'SCHEDULED — NOT ON NOW' : 'SCHEDULED — TIME UNCONFIRMED';
+    titleEl.textContent = entry.name;
+    metaEl.textContent = [engine.formatFrequency(result.frequencyKHz),
+      'EiBi ' + String(result.season || ''), entry.language, entry.country].filter(Boolean).join(' · ');
+    descriptionEl.textContent = isOffAir
+      ? 'EiBi lists this station on the frequency, but not at the selected time. This is a possible identification, not a live signal match.'
+      : 'EiBi lists a possible station here, but its operating-day information is uncertain. This is not confirmation of reception.';
+    const other = choices.slice(1).map(choice => choice.entry.name).filter(Boolean);
+    noteEl.textContent = [
+      'Published schedule: ' + scheduleWindow(entry),
+      entry.days ? 'days: ' + entry.days : '',
+      other.length ? 'Other possible services: ' + other.join(', ') : '',
+      bandContext(result)
+    ].filter(Boolean).join(' · ');
+  }
+
+  function renderNoSchedule(result) {
+    eyebrowEl.textContent = 'NO CURRENT SCHEDULE MATCH';
+    titleEl.textContent = engine.formatFrequency(result.frequencyKHz);
+    metaEl.textContent = 'EiBi ' + String(result.season || '') + ' · no matching broadcast listing';
+    descriptionEl.textContent = 'No station is listed in the current EiBi schedule within 2.5 kHz of this frequency. An unscheduled broadcast, utility, amateur transmission or other signal may still be present.';
+    noteEl.textContent = [bandContext(result), 'Schedule is not RF proof'].filter(Boolean).join(' · ');
+  }
+
+  function renderScheduleUnavailable(result) {
+    eyebrowEl.textContent = 'STATION SCHEDULE UNAVAILABLE';
+    titleEl.textContent = engine.formatFrequency(result.frequencyKHz);
+    metaEl.textContent = 'Identification could not be verified';
+    descriptionEl.textContent = 'The current shortwave schedule lookup did not succeed. Try IDENTIFY again later. This does not mean the receiver or signal has failed.';
+    noteEl.textContent = [result.reason || '', bandContext(result)].filter(Boolean).join(' · ');
+  }
+
   function renderUnknown(result) {
     eyebrowEl.textContent = 'FREQUENCY';
     titleEl.textContent = engine.formatFrequency(result.frequencyKHz);
@@ -192,6 +240,9 @@
   function render(result) {
     if (!result) return;
     if (result.kind === 'exact') renderExact(result);
+    else if (result.kind === 'scheduled') renderScheduled(result);
+    else if (result.kind === 'no-schedule') renderNoSchedule(result);
+    else if (result.kind === 'schedule-unavailable') renderScheduleUnavailable(result);
     else if (result.kind === 'range') renderRange(result);
     else renderUnknown(result);
   }
@@ -205,7 +256,12 @@
 
     // Open immediately from the in-memory catalog; a static A26 shard may then
     // enrich the same sheet. This request happens only because IDENTIFY was tapped.
-    render(engine.identify(kHz, options));
+    const preliminary = engine.identify(kHz, options);
+    render(preliminary);
+    if (kHz >= 2300 && kHz <= 30000 && preliminary?.kind !== 'exact') {
+      eyebrowEl.textContent = 'CHECKING CURRENT SCHEDULE';
+      noteEl.textContent = 'Looking up current EiBi transmissions…';
+    }
     backdrop.hidden = false;
     window.requestAnimationFrame(() => closeButton?.focus({ preventScroll: true }));
 
