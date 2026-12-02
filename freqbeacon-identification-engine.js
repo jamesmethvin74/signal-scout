@@ -348,7 +348,12 @@
   }
 
   async function identifyAsync(kHz, options = {}) {
-    const shard = shardFor(kHz);
+    // A26 snapshots are historic after the October 2026 broadcast rollover.
+    // Never imply an old frequency schedule is a current-season identification.
+    const at = options.now instanceof Date ? options.now : new Date();
+    const inA26 = at >= new Date('2026-03-29T00:00:00Z')
+      && at < new Date('2026-10-25T00:00:00Z');
+    const shard = inA26 ? shardFor(kHz) : null;
     if (!shard) return identify(kHz, options);
     try {
       const entries = await loadShard(shard);
