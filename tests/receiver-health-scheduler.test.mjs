@@ -12,6 +12,8 @@ assert.match(worker, /BOOTSTRAP_TRUSTED_TARGET = 125/);
 assert.match(worker, /SCREEN_BATCH_SIZE = 18/);
 assert.match(worker, /FULL_PROOF_BATCH_SIZE = 10/);
 assert.match(worker, /MAINTENANCE_EVERY_MINUTES = 10/);
+assert.doesNotMatch(worker, /MAINTENANCE_MINUTE_UTC/, 'health diagnostics must never reference an obsolete hourly constant');
+assert.match(worker, /maintenance: `every \$\{MAINTENANCE_EVERY_MINUTES\} minutes after bootstrap`/);
 assert.match(worker, /scheduledMinuteUtc\(event\) % MAINTENANCE_EVERY_MINUTES !== 0/);
 assert.match(worker, /refreshKiwiPublicDirectory/);
 assert.match(worker, /acquireReceiverBootstrapLease/);
