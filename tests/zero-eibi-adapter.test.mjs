@@ -68,4 +68,24 @@ for (const version of ['freqbeacon-identification-engine.js?v=4',
   assert.ok(html.includes(version),'Stale Zero asset link: '+version);
 assert.ok(read('freqbeacon-identification-engine.js').includes('const shard = inA26 ? shardFor(kHz) : null'));
 
+const amContext = {
+  window:{FREQBEACON_IDENTIFICATION_CATALOG:{
+    entries:[{type:'station',band:'MW',frequencyKHz:560,
+      name:'WQAM 560',lat:25.8394,lon:-80.1897,dayPowerW:4100,nightPowerW:1000}],
+    ranges:[],receivers:[]
+  }},
+  console:{warn:()=>{}}
+};
+vm.runInNewContext(read('freqbeacon-identification-engine.js'),amContext);
+const amEngine = amContext.window.FREQBEACON_IDENTIFICATION_ENGINE;
+const noCoordinates = amEngine.identify(560);
+assert.equal(noCoordinates.kind,'exact',
+  'missing receiver coordinates must not erase cataloged AM station matches');
+assert.equal(noCoordinates.confidence,'cataloged',
+  'no location means the AM identity is a candidate, not a likely reception');
+const nearby = amEngine.identify(560,{receiver:{lat:25.8394,lon:-80.1897}});
+assert.equal(nearby.kind,'exact');
+assert.equal(nearby.confidence,'likely');
+assert.ok(ui.includes('CATALOGED AM CANDIDATE'));
+
 console.log('Current-season EiBi active, inactive, unknown-day, empty, failed and RF-safe UI states passed.');
