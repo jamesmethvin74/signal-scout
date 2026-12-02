@@ -1,6 +1,7 @@
+import { VERIFIED_RECEIVER_SQL, verifiedReceiverCutoffs } from './receiver-health-policy.js';
+
 const BACKFILL_BATCH_SIZE = 10;
 const HISTORY_LIMIT = 8;
-const TRUST_STALE_MS = 7 * 86400000;
 const DISCOVERY_STALE_MS = 14 * 86400000;
 const NEW_TSTAMP_SPACE = 1n << 62n;
 const LOWER_TSTAMP_MASK = NEW_TSTAMP_SPACE - 1n;
@@ -29,13 +30,12 @@ function candidateSelect() {
 
 export function candidateBudget(trustedCount = 0, limit = BACKFILL_BATCH_SIZE) {
   const safeLimit = Math.max(1, Math.min(12, Math.floor(Number(limit) || BACKFILL_BATCH_SIZE)));
-  // Once bootstrapped, spend six of ten hourly proof checks revalidating
-  // trusted radios, rather than only two (which could leave them unchecked
-  // for multiple days). Keep four slots for newly qualifying receivers.
-  const trusted = Number(trustedCount || 0) < 125 ? 1 : 6;
+  // Recheck 8 known receivers per mature maintenance cycle and preserve two
+  // slots for new promotions. During bootstrap prioritize qualifying receivers.
+  const trusted = Number(trustedCount || 0) < 125 ? 1 : Math.min(8, Math.max(1, safeLimit - 2));
   const promotion = Number(trustedCount || 0) < 125
     ? Math.min(7, Math.max(4, Math.ceil(safeLimit * 0.6)))
-    : Math.min(4, Math.max(1, safeLimit - 6));
+    : Math.min(2, Math.max(1, safeLimit - trusted));
   return {
     limit: safeLimit,
     promotion,
@@ -110,7 +110,7 @@ export async function receiverHealthSummary(env) {
     const row = await db(env).prepare(`
       SELECT
         COUNT(*) AS inventory,
-        SUM(CASE WHEN trusted=1 AND last_success_at>=? THEN 1 ELSE 0 END) AS trustedFresh,
+        SUM(CASE WHEN ${VERIFIED_RECEIVER_SQL} THEN 1 ELSE 0 END) AS trustedFresh,
         SUM(CASE WHEN observations=0 THEN 1 ELSE 0 END) AS untested,
         SUM(CASE WHEN trusted=0 AND recent_successes>0 THEN 1 ELSE 0 END) AS promotionQueue,
         SUM(CASE WHEN last_tested_at>=? THEN 1 ELSE 0 END) AS tested24h,
@@ -120,7 +120,7 @@ export async function receiverHealthSummary(env) {
       FROM receivers
       WHERE last_discovered_at>=?
     `).bind(
-      now - TRUST_STALE_MS,
+      ...verifiedReceiverCutoffs(now),
       now - 86400000,
       cutoff
     ).first();
