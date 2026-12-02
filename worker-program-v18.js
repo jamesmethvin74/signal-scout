@@ -29,7 +29,7 @@ const RECEIVER_HEALTH_CRON = '* * * * *';
 const BOOTSTRAP_TRUSTED_TARGET = 125;
 const SCREEN_BATCH_SIZE = 18;
 const FULL_PROOF_BATCH_SIZE = 10;
-const MAINTENANCE_EVERY_MINUTES = 5;
+const MAINTENANCE_EVERY_MINUTES = 10;
 const DISCOVERY_STALE_MS = 14 * 86400000;
 const EXPLORE_VENDOR_PREFIX = '/_freqbeacon/explore/';
 const EXPLORE_VENDOR_ASSETS = Object.freeze({
@@ -134,7 +134,9 @@ async function runReceiverHealthCron(event, env) {
 
   const before = await receiverHealthSummary(env);
   const bootstrapping = before.trustedReceivers < BOOTSTRAP_TRUSTED_TARGET;
-  if (!bootstrapping && scheduledMinuteUtc(event) % MAINTENANCE_EVERY_MINUTES !== 0) {
+  // Keep global verification traffic bounded even during cold bootstrap.
+  // Every 10 minutes: at most 10 full SND+W/F proofs plus 18 light screens.
+  if (scheduledMinuteUtc(event) % MAINTENANCE_EVERY_MINUTES !== 0) {
     return {
       mode: 'maintenance-skip',
       trustedReceivers: before.trustedReceivers,
