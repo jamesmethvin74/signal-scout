@@ -191,6 +191,13 @@
     return result?.guide?.range?.name || '';
   }
 
+  function unverifiedCatalogCandidate(result) {
+    const known = result?.guide;
+    if (known?.kind !== 'exact' || known.entry?.type !== 'station') return '';
+    return 'Static catalog candidate: ' + String(known.entry.name || 'unknown station')
+      + ' (not confirmed by the current schedule)';
+  }
+
   function renderScheduled(result) {
     const choices = result.candidates || [];
     const first = choices[0];
@@ -218,7 +225,8 @@
     titleEl.textContent = engine.formatFrequency(result.frequencyKHz);
     metaEl.textContent = 'EiBi ' + String(result.season || '') + ' · no matching broadcast listing';
     descriptionEl.textContent = 'No station is listed in the current EiBi schedule within 2.5 kHz of this frequency. An unscheduled broadcast, utility, amateur transmission or other signal may still be present.';
-    noteEl.textContent = [bandContext(result), 'Schedule is not RF proof'].filter(Boolean).join(' · ');
+    noteEl.textContent = [unverifiedCatalogCandidate(result), bandContext(result),
+      'Schedule is not RF proof'].filter(Boolean).join(' · ');
   }
 
   function renderScheduleUnavailable(result) {
@@ -226,7 +234,8 @@
     titleEl.textContent = engine.formatFrequency(result.frequencyKHz);
     metaEl.textContent = 'Identification could not be verified';
     descriptionEl.textContent = 'The current shortwave schedule lookup did not succeed. Try IDENTIFY again later. This does not mean the receiver or signal has failed.';
-    noteEl.textContent = [result.reason || '', bandContext(result)].filter(Boolean).join(' · ');
+    noteEl.textContent = [result.reason || '', unverifiedCatalogCandidate(result),
+      bandContext(result)].filter(Boolean).join(' · ');
   }
 
   function renderUnknown(result) {
