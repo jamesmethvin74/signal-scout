@@ -222,6 +222,9 @@
       .filter(Boolean)
       .filter((candidate) => {
         if (candidate.entry.type !== 'station' || candidate.entry.band !== 'MW') return Number.isFinite(candidate.rank);
+        // Missing selected-receiver coordinates must not erase *all* known
+        // AM stations. Retain them as catalog candidates, never 'likely'.
+        if (!Number.isFinite(candidate.distance)) return Number.isFinite(candidate.rank);
         return Number.isFinite(candidate.rank) && candidate.rank >= -175;
       })
       // Frequency proximity is stronger evidence than propagation ranking.
@@ -239,7 +242,8 @@
       Math.abs(candidate.nominalFrequencyKHz - best.nominalFrequencyKHz) < 0.001
     );
     let confidence = 'known';
-    if (best.entry.type === 'station' && best.entry.band === 'MW') confidence = 'likely';
+    if (best.entry.type === 'station' && best.entry.band === 'MW')
+      confidence = Number.isFinite(best.distance) ? 'likely' : 'cataloged';
     if (best.entry.type === 'station' && (best.entry.band === 'SW' || best.entry.band === 'LW')) {
       confidence = best.schedule?.active === true ? 'likely' : best.schedule?.active === false ? 'cataloged' : 'known';
     }
