@@ -177,7 +177,11 @@ async function loadCandidates(env, limit = BACKFILL_BATCH_SIZE, options = {}) {
       SELECT ${candidateSelect()}, 1 AS bucket, COALESCE(last_tested_at,0) AS sort_value
       FROM receivers
       WHERE last_discovered_at>=? AND trusted=1
-      ORDER BY COALESCE(last_tested_at,0) ASC
+      -- Recently failed endpoints are immediately invisible in Explore; give
+      -- them a prompt confirmation/recovery probe before long-round-robin peers.
+      ORDER BY CASE WHEN snd_success=0 OR wf_success=0 OR consecutive_failures>0
+                    THEN 0 ELSE 1 END ASC,
+               COALESCE(last_tested_at,0) ASC
       LIMIT ${budget.trusted}
     )
     UNION ALL
