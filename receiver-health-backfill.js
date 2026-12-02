@@ -30,17 +30,19 @@ function candidateSelect() {
 
 export function candidateBudget(trustedCount = 0, limit = BACKFILL_BATCH_SIZE) {
   const safeLimit = Math.max(1, Math.min(12, Math.floor(Number(limit) || BACKFILL_BATCH_SIZE)));
-  // Recheck 8 known receivers per mature maintenance cycle and preserve two
-  // slots for new promotions. During bootstrap prioritize qualifying receivers.
-  const trusted = Number(trustedCount || 0) < 125 ? 1 : Math.min(8, Math.max(1, safeLimit - 2));
-  const promotion = Number(trustedCount || 0) < 125
-    ? Math.min(7, Math.max(4, Math.ceil(safeLimit * 0.6)))
-    : Math.min(2, Math.max(1, safeLimit - trusted));
+  // Always leave room to discover newly eligible worldwide radios. Otherwise
+  // a full trusted + promotion queue permanently starves unseen candidates.
+  const warming = Number(trustedCount || 0) < 125;
+  const trusted = warming ? 1 : Math.max(1, safeLimit - 3);
+  const available = Math.max(0, safeLimit - trusted);
+  const promotion = warming
+    ? Math.min(available, Math.max(1, Math.ceil(safeLimit * 0.6)))
+    : Math.min(2, available > 1 ? available - 1 : available);
   return {
     limit: safeLimit,
     promotion,
-    trusted: Math.min(trusted, Math.max(1, safeLimit - promotion)),
-    fresh: safeLimit
+    trusted,
+    fresh: Math.max(0, safeLimit - trusted - promotion)
   };
 }
 
