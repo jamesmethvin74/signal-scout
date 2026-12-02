@@ -78,6 +78,14 @@ export default {
       if (request.method === 'GET' && initial.status === 200) {
         const payload = await initial.clone().json();
         if (payload.status === 'unavailable') {
+          // A cold or outdated cache must not block IDENTIFY until its
+          // 5.5s browser timeout. Refresh in the Worker background instead;
+          // the client displays an explicit unavailable state in the meantime.
+          if (typeof ctx?.waitUntil === 'function') {
+            ctx.waitUntil(refreshEiBiIfDue(env).catch(error =>
+              console.warn('FREQBEACON EiBi on-demand refresh:', String(error?.message || error))));
+            return applySecurityHeaders(initial);
+          }
           await refreshEiBiIfDue(env);
           return applySecurityHeaders(await eibiResponse(request, env));
         }
