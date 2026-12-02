@@ -37,9 +37,10 @@ assert.match(globe, /localCooldownUntil/);
 assert.match(globe, /els\.listenButton\.disabled = cooling/);
 
 const mature = candidateBudget(200, 10);
-assert.equal(mature.trusted, 8);
+assert.equal(mature.trusted, 7);
 assert.equal(mature.promotion, 2);
-assert.equal(mature.trusted + mature.promotion, mature.limit);
+assert.equal(mature.fresh, 1);
+assert.equal(mature.trusted + mature.promotion + mature.fresh, mature.limit);
 
 const viewportCss = source('freqbeacon-zero-viewport.css');
 const zeroHtml = source('freqbeacon-zero.html');
