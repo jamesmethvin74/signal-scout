@@ -63,8 +63,8 @@ assert.equal((await build(reply({status:'ok',season:'B26',matches:[]})).identify
 
 for (const marker of ['renderScheduled','renderNoSchedule','renderScheduleUnavailable',
   'CHECKING CURRENT SCHEDULE']) assert.ok(ui.includes(marker),'Missing UI status: '+marker);
-for (const version of ['freqbeacon-identification-engine.js?v=4',
-  'freqbeacon-eibi-identification.js?v=2','freqbeacon-zero-identify.js?v=8'])
+for (const version of ['freqbeacon-identification-engine.js?v=5',
+  'freqbeacon-eibi-identification.js?v=2','freqbeacon-zero-identify.js?v=9'])
   assert.ok(html.includes(version),'Stale Zero asset link: '+version);
 assert.ok(read('freqbeacon-identification-engine.js').includes('const shard = inA26 ? shardFor(kHz) : null'));
 
@@ -87,5 +87,30 @@ const nearby = amEngine.identify(560,{receiver:{lat:25.8394,lon:-80.1897}});
 assert.equal(nearby.kind,'exact');
 assert.equal(nearby.confidence,'likely');
 assert.ok(ui.includes('CATALOGED AM CANDIDATE'));
+
+// Regression from user-provided Zero screenshot: a CDMX Kiwi tuned to 590 kHz
+// must identify the locally cataloged station, not show generic AM-band text.
+const cdmxContext = {window:{
+  FREQBEACON_ZERO_AM_CATALOG:[], SIGNAL_SCOUT_STATIONS:[], SIGNAL_SCOUT_HAM_BANDS:[]
+}};
+vm.runInNewContext(read('freqbeacon-zero-identification-data.js'), cdmxContext);
+const cdmxEntries = cdmxContext.window.FREQBEACON_IDENTIFICATION_CATALOG.entries;
+const xep = cdmxEntries.filter(entry => entry.frequencyKHz === 590);
+assert.equal(xep.length,1);
+assert.equal(xep[0].callsign,'XEPH-AM');
+assert.equal(xep[0].locationApproximate,true);
+vm.runInNewContext(read('freqbeacon-identification-engine.js'), cdmxContext);
+const cdmxEngine = cdmxContext.window.FREQBEACON_IDENTIFICATION_ENGINE;
+const cdmxMatch = cdmxEngine.identify(590, {
+  receiver:{name:'XE1AF Kiwi SDR',country:'Mexico',lat:19.43,lon:-99.13}
+});
+assert.equal(cdmxMatch.kind,'exact');
+assert.equal(cdmxMatch.entry.name,'Sabrosita 590');
+assert.equal(cdmxMatch.confidence,'cataloged','approximate station location is not reception proof');
+assert.equal(cdmxEngine.identify(590).entry.callsign,'XEPH-AM',
+  'known station must remain visible even when receiver coordinates are not available');
+// Missing catalog coverage must not present an unhelpful generic band label.
+assert.ok(ui.includes('NO STATION MATCH'));
+assert.ok(ui.includes('station coverage is incomplete') || ui.includes('station coverage is incomplete.'));
 
 console.log('Current-season EiBi active, inactive, unknown-day, empty, failed and RF-safe UI states passed.');
