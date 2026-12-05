@@ -176,7 +176,7 @@ export async function refreshEiBiIfDue(env, now = new Date()) {
   }
   // Atomic attempt lease blocks duplicate updates from concurrent HTTP requests.
   const lease = await db.prepare(
-    "INSERT INTO freqbeacon_eibi_meta(name,value) VALUES('attempt',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value WHERE CAST(freqbeacon_eibi_meta.value AS INTEGER) < ?"
+    "INSERT INTO freqbeacon_eibi_meta(name,value) VALUES('attempt-v2',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value WHERE CAST(freqbeacon_eibi_meta.value AS INTEGER) < ?"
   ).bind(String(now.getTime()), String(now.getTime() - RETRY_MS)).run();
   if (!lease.meta?.changes) return {status:'backoff'};
 
