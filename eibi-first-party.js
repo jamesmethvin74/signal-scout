@@ -59,7 +59,7 @@ export function parseEiBi(csv) {
     if (row.length < 7) continue;
     const freq = Number(row[0].replace(',', '.'));
     const time = /^([0-2]\d[0-5]\d)-([0-2]\d[0-5]\d)$/.exec(row[1]);
-    if (!Number.isFinite(freq) || freq < 2300 || freq > 30000 || !time) continue;
+    if (!Number.isFinite(freq) || freq < 148 || freq > 30000 || !time) continue;
     const start = time[1], end = time[2];
     if (Number(start.slice(0, 2)) > 23 || Number(end.slice(0, 2)) > 24
       || (end.startsWith('24') && end !== '2400')) continue;
@@ -238,7 +238,7 @@ export async function eibiResponse(request, env) {
   const frequency = Number(url.searchParams.get('frequency'));
   const atText = url.searchParams.get('at');
   const at = atText ? new Date(atText) : now;
-  if (!Number.isFinite(frequency) || frequency < 2300 || frequency > 30000
+  if (!Number.isFinite(frequency) || frequency < 148 || frequency > 30000
     || !Number.isFinite(at.getTime()) || Math.abs(at.getTime()-now.getTime()) > 45*86400000) {
     return json({status:'error',message:'Invalid EiBi frequency/time'},400);
   }
