@@ -246,6 +246,7 @@
       'Published schedule: ' + scheduleWindow(entry),
       entry.days ? 'days: ' + entry.days : '',
       other.length ? 'Other possible services: ' + other.join(', ') : '',
+      unverifiedCatalogCandidate(result),
       result.scope === 'partial-international-mw-lw' ? 'Partial worldwide MW/LW coverage' : '',
       bandContext(result)
     ].filter(Boolean).join(' · ');
