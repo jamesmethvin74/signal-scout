@@ -69,10 +69,10 @@ class MockD1 {
       },
       async run(){
         if(sql.startsWith('CREATE '))return {meta:{changes:0}};
-        if(sql.includes("VALUES('attempt',?)")){
+        if(sql.includes("VALUES('attempt-v2',?)")){
           const [time,cutoff]=this.values;
-          if(Number(db.meta.get('attempt')||0)>=Number(cutoff))return {meta:{changes:0}};
-          db.meta.set('attempt',time);return {meta:{changes:1}};
+          if(Number(db.meta.get('attempt-v2')||0)>=Number(cutoff))return {meta:{changes:0}};
+          db.meta.set('attempt-v2',time);return {meta:{changes:1}};
         }
         if(sql.startsWith('INSERT OR REPLACE INTO freqbeacon_eibi_frequency')){
           for(let i=0;i<this.values.length;i+=3) {
