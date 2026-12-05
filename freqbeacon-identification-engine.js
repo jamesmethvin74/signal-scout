@@ -243,7 +243,8 @@
     );
     let confidence = 'known';
     if (best.entry.type === 'station' && best.entry.band === 'MW')
-      confidence = Number.isFinite(best.distance) ? 'likely' : 'cataloged';
+      confidence = Number.isFinite(best.distance) && !best.entry.locationApproximate
+        ? 'likely' : 'cataloged';
     if (best.entry.type === 'station' && (best.entry.band === 'SW' || best.entry.band === 'LW')) {
       confidence = best.schedule?.active === true ? 'likely' : best.schedule?.active === false ? 'cataloged' : 'known';
     }
