@@ -29,10 +29,16 @@
 
   async function identifyAsync(kHz, options = {}) {
     const frequency = Number(kHz);
-    if (!Number.isFinite(frequency) || frequency < 2300 || frequency > 30000) {
+    if (!Number.isFinite(frequency) || frequency < 148 || frequency > 30000) {
       return originalAsync(kHz, options);
     }
     const base = engine.identify(frequency, options);
+    // Retain authoritative or curated local MW/LW station evidence. EiBi does
+    // not contain a complete world medium-wave registry, and an international
+    // schedule must not replace a better local station match.
+    if (frequency < 2300 && base?.kind === 'exact') {
+      return originalAsync(kHz, options);
+    }
     const unavailable = (reason) => ({
       kind: 'schedule-unavailable', frequencyKHz: frequency, guide: base,
       reason: String(reason || 'Current schedule is not available').slice(0, 160)
@@ -52,6 +58,17 @@
         Number.isFinite(Number(row.frequencyKHz))
         && Math.abs(Number(row.frequencyKHz) - frequency) <= 2.5);
       const current = near.filter(row => row.active === true);
+      // Even a currently scheduled MW/LW entry is only a possible identity.
+      // It is not proof that a remote receiver is hearing that transmission.
+      if (frequency < 2300 && near.length) {
+        return {
+          kind:'scheduled', frequencyKHz:frequency, season:data.season,
+          updatedAt:data.updatedAt, guide:base,
+          candidates:[...current,...near.filter(row => row.active !== true)].slice(0, 8)
+            .map(row => ({ entry:station(row, data.season), active:row.active })),
+          scope:'partial-international-mw-lw'
+        };
+      }
       if (current.length) {
         const candidate = current[0];
         const entry = station(candidate, data.season);
@@ -93,7 +110,8 @@
       if (base?.kind === 'exact' && base.entry?.type !== 'station') return base;
       return {
         kind:'no-schedule', frequencyKHz:frequency, season:data.season,
-        updatedAt:data.updatedAt, guide:base
+        updatedAt:data.updatedAt, guide:base,
+        scope:frequency < 2300 ? 'partial-international-mw-lw' : 'shortwave'
       };
     } catch (error) {
       console.warn('FREQBEACON current EiBi identification unavailable:', error?.message || error);
