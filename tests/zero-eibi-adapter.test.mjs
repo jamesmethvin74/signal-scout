@@ -68,10 +68,12 @@ const mwListed = await build(reply({status:'ok',season:'B26',matches:[mwRow]})).
 assert.equal(mwListed.kind,'scheduled');
 assert.equal(mwListed.scope,'partial-international-mw-lw');
 assert.equal(mwListed.candidates[0].entry.name,'International MW Service');
+assert.equal(mwListed.candidates[0].entry.band,'MW');
 const lwRow = {...match,frequencyKHz:207,name:'Longwave Test Service',itu:'ISL'};
 const lwListed = await build(reply({status:'ok',season:'B26',matches:[lwRow]})).identifyAsync(207);
 assert.equal(lwListed.kind,'scheduled');
 assert.equal(lwListed.candidates[0].entry.frequencyKHz,207);
+assert.equal(lwListed.candidates[0].entry.band,'LW');
 const localMW={kind:'exact',entry:{type:'station',band:'MW',callsign:'LOCAL',
   name:'Licensed local AM station'},confidence:'cataloged'};
 const preserved=await build(reply({status:'ok',season:'B26',matches:[mwRow]}),localMW)
