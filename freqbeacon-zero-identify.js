@@ -164,7 +164,8 @@
       const decimals = Math.abs(offset) < 1 ? 2 : 1;
       details.push(`tuned ${offset > 0 ? '+' : ''}${offset.toFixed(decimals)} kHz from channel center`);
     }
-    if (Number.isFinite(result.distance)) details.push(`about ${Math.round(result.distance)} mi from receiver`);
+    if (Number.isFinite(result.distance) && !entry.locationApproximate)
+      details.push(`about ${Math.round(result.distance)} mi from receiver`);
     if (entry.classA) details.push('Class A / clear-channel');
     if (entry.type === 'station' && entry.band === 'MW' && result.confidence !== 'likely') {
       details.push(!Number.isFinite(result.distance)
