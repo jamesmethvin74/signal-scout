@@ -53,3 +53,6 @@ sdr-asset-check.html
 sdr-diagnostics.js
 sdr-diagnostics-query.js
 sdr-diagnostics-worker.js
+
+# Block security review documents and tooling from public static assets.
+docs/
