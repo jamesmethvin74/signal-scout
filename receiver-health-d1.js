@@ -1,8 +1,9 @@
 import { refreshKiwiPublicDirectory } from './kiwi-public-directory.js';
 
+import { VERIFIED_RECEIVER_SQL, verifiedReceiverCutoffs } from './receiver-health-policy.js';
+
 const BATCH_SIZE = 8;
 const HISTORY_LIMIT = 8;
-const TRUST_STALE_MS = 7 * 86400000;
 const DISCOVERY_STALE_MS = 14 * 86400000;
 const NEW_TSTAMP_SPACE = 1n << 62n;
 const LOWER_TSTAMP_MASK = NEW_TSTAMP_SPACE - 1n;
@@ -389,9 +390,9 @@ async function trustedRows(env) {
   const result = await db(env).prepare(`
     SELECT id,name,location,country,lat,lon,receiver_type AS receiverType,antenna
     FROM receivers
-    WHERE trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+    WHERE ${VERIFIED_RECEIVER_SQL}
     ORDER BY country,location,name
-  `).bind(now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).all();
+  `).bind(...verifiedReceiverCutoffs(now)).all();
   return result.results || [];
 }
 
@@ -404,9 +405,9 @@ async function trustedReceiver(env, receiverId) {
     SELECT id,name,location,country,lat,lon,upstream_host AS upstreamHost,hostname,protocol,version,
            receiver_type AS receiverType,antenna
     FROM receivers
-    WHERE id=? AND trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+    WHERE id=? AND ${VERIFIED_RECEIVER_SQL}
     LIMIT 1
-  `).bind(id, now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).first();
+  `).bind(id, ...verifiedReceiverCutoffs(now)).first();
 }
 
 export async function syncReceiverInventory(env) {
@@ -441,7 +442,7 @@ export async function handleExploreApi(request, env) {
       country: receiver.country || '',
       receiverType: receiver.receiverType || 'KiwiSDR',
       antenna: receiver.antenna || '',
-      status: 'Healthy'
+      status: 'Recently verified'
     }
   }));
   return json({
@@ -450,7 +451,7 @@ export async function handleExploreApi(request, env) {
     count: features.length,
     generatedAt: new Date().toISOString(),
     policy: 'kiwisdr-public-list-trusted-only'
-  }, 200, { 'cache-control': 'public, max-age=120, stale-while-revalidate=300' });
+  }, 200, { 'cache-control': 'no-store, max-age=0' });
 }
 
 export function selectedExploreReceiverId(request) {

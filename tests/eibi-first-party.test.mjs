@@ -39,6 +39,16 @@ assert.equal(scheduleActive(rows[2],new Date('2026-11-09T08:30:00Z')),true);
 assert.equal(scheduleActive(rows[2],new Date('2026-11-08T08:30:00Z')),false);
 assert.equal(scheduleActive(rows[3],new Date('2026-11-08T08:30:00Z')),true);
 assert.equal(scheduleActive(rows[4],new Date('2026-11-09T08:30:00Z')),null);
+// EiBi B26 also contains a limited selection of LW/MW stations. These are
+// scheduled reference candidates, not a complete local AM directory.
+const lowRows=parseEiBi([
+  '1557;0900-1700;1234567;CHN;CNR1;M;FE;DRM',
+  '207;0000-2400;1234567;ISL;Longwave Service;IS;Eu;',
+  '147;0900-1700;1234567;AAA;Out of supported LW range;E;Eu;',
+  '31000;0900-1700;1234567;AAA;Out of supported HF range;E;Eu;'
+].join('\n'));
+assert.deepEqual(lowRows.map(row=>row.frequencyKHz),[1557,207]);
+assert.equal(scheduleActive(lowRows[0],new Date('2026-11-09T12:00:00Z')),true);
 assert.throws(()=>parseEiBi('x'.repeat(5_000_001)),/size limit/);
 
 class MockD1 {
@@ -59,10 +69,10 @@ class MockD1 {
       },
       async run(){
         if(sql.startsWith('CREATE '))return {meta:{changes:0}};
-        if(sql.includes("VALUES('attempt',?)")){
+        if(sql.includes("VALUES('attempt-v2',?)")){
           const [time,cutoff]=this.values;
-          if(Number(db.meta.get('attempt')||0)>=Number(cutoff))return {meta:{changes:0}};
-          db.meta.set('attempt',time);return {meta:{changes:1}};
+          if(Number(db.meta.get('attempt-v2')||0)>=Number(cutoff))return {meta:{changes:0}};
+          db.meta.set('attempt-v2',time);return {meta:{changes:1}};
         }
         if(sql.startsWith('INSERT OR REPLACE INTO freqbeacon_eibi_frequency')){
           for(let i=0;i<this.values.length;i+=3) {
@@ -102,6 +112,7 @@ try {
   const r=await refreshEiBiIfDue(env,now);
   assert.equal(r.status,'updated');
   assert.equal(r.season,'B26');
+  assert.equal(r.formatVersion,2, 'EiBi cache must be rebuilt after LW/MW expansion');
   assert.equal(r.rowCount,2400);
   assert.ok(r.frequencyCount>=300);
   assert.equal(fetches,2);

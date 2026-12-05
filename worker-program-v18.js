@@ -1,4 +1,5 @@
 import baseWorker from './worker-program-v17.js';
+import { VERIFIED_RECEIVER_SQL, verifiedReceiverCutoffs } from './receiver-health-policy.js';
 import {
   handleExploreApi,
   handleExploreZeroRequest,
@@ -28,8 +29,7 @@ const RECEIVER_HEALTH_CRON = '* * * * *';
 const BOOTSTRAP_TRUSTED_TARGET = 125;
 const SCREEN_BATCH_SIZE = 18;
 const FULL_PROOF_BATCH_SIZE = 10;
-const MAINTENANCE_MINUTE_UTC = 45;
-const TRUST_STALE_MS = 7 * 86400000;
+const MAINTENANCE_EVERY_MINUTES = 10;
 const DISCOVERY_STALE_MS = 14 * 86400000;
 const EXPLORE_VENDOR_PREFIX = '/_freqbeacon/explore/';
 const EXPLORE_VENDOR_ASSETS = Object.freeze({
@@ -134,7 +134,9 @@ async function runReceiverHealthCron(event, env) {
 
   const before = await receiverHealthSummary(env);
   const bootstrapping = before.trustedReceivers < BOOTSTRAP_TRUSTED_TARGET;
-  if (!bootstrapping && scheduledMinuteUtc(event) !== MAINTENANCE_MINUTE_UTC) {
+  // Keep global verification traffic bounded even during cold bootstrap.
+  // Every 10 minutes: at most 10 full SND+W/F proofs plus 18 light screens.
+  if (scheduledMinuteUtc(event) % MAINTENANCE_EVERY_MINUTES !== 0) {
     return {
       mode: 'maintenance-skip',
       trustedReceivers: before.trustedReceivers,
@@ -216,10 +218,10 @@ async function healthStatusResponse(request, env) {
     try { payload.directory = await kiwiDirectoryStatus(env); } catch {}
     payload.cadence = {
       directoryRefresh: 'authorized Kiwi .gz list, no more than once per hour',
-      bootstrap: `every minute until all ${BOOTSTRAP_TRUSTED_TARGET} trusted public receivers are qualified`,
+      bootstrap: `bounded 10-minute cycles until ${BOOTSTRAP_TRUSTED_TARGET} trusted public receivers are qualified`,
       bootstrapScreenBatch: SCREEN_BATCH_SIZE,
       bootstrapFullProofBatch: FULL_PROOF_BATCH_SIZE,
-      maintenance: `hourly at minute ${MAINTENANCE_MINUTE_UTC} UTC after bootstrap`,
+      maintenance: `every ${MAINTENANCE_EVERY_MINUTES} minutes after bootstrap`,
       maintenanceWork: 'trusted revalidation, promotion candidates, then screened reachable unqualified receivers',
       strictPromotion: 'two successful real SND+W/F observations remain required'
     };
@@ -247,9 +249,9 @@ async function trustedReceiverFeedResponse(request, env) {
     const result = await env.RECEIVER_HEALTH_DB.prepare(`
       SELECT id,name,location,country,lat,lon,receiver_type AS receiverType,antenna
       FROM receivers
-      WHERE trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+      WHERE ${VERIFIED_RECEIVER_SQL}
       ORDER BY country,location,name
-    `).bind(now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).all();
+    `).bind(...verifiedReceiverCutoffs(now)).all();
 
     const rows = result?.results || [];
     const features = rows.map((receiver) => ({
@@ -262,14 +264,14 @@ async function trustedReceiverFeedResponse(request, env) {
         country: receiver.country || '',
         receiverType: receiver.receiverType || 'KiwiSDR',
         antenna: receiver.antenna || '',
-        status: 'Healthy',
+        status: 'Recently verified',
         trusted: true
       }
     }));
 
     const headers = {
       'content-type': 'application/geo+json; charset=utf-8',
-      'cache-control': 'public, max-age=120, stale-while-revalidate=300'
+      'cache-control': 'no-store, max-age=0'
     };
     if (request.method === 'HEAD') return new Response(null, { status: 200, headers });
     return new Response(JSON.stringify({

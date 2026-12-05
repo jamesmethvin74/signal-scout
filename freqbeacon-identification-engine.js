@@ -198,7 +198,7 @@
   }
 
   function exactMatch(kHz, receiver, now = new Date(), extraEntries = []) {
-    const candidates = mergeEntries(extraEntries)
+    const allScored = mergeEntries(extraEntries)
       .filter((entry) => Number.isFinite(Number(entry.frequencyKHz)))
       .map((entry) => {
         const nominalFrequencyKHz = Number(entry.frequencyKHz);
@@ -219,9 +219,13 @@
           matchToleranceKHz
         };
       })
-      .filter(Boolean)
+      .filter(Boolean);
+    const candidates = allScored
       .filter((candidate) => {
         if (candidate.entry.type !== 'station' || candidate.entry.band !== 'MW') return Number.isFinite(candidate.rank);
+        // Missing selected-receiver coordinates must not erase *all* known
+        // AM stations. Retain them as catalog candidates, never 'likely'.
+        if (!Number.isFinite(candidate.distance)) return Number.isFinite(candidate.rank);
         return Number.isFinite(candidate.rank) && candidate.rank >= -175;
       })
       // Frequency proximity is stronger evidence than propagation ranking.
@@ -233,13 +237,30 @@
         || String(a.entry.name || '').localeCompare(String(b.entry.name || ''))
       );
 
-    if (!candidates.length) return null;
+    if (!candidates.length) {
+      // A cataloged frequency is not an identification if every station is
+      // far outside the selected receiver's plausible range. Still report
+      // the actual same-frequency *candidates* rather than the generic band.
+      const distantMW = allScored
+        .filter((candidate) => candidate.entry.type === 'station' && candidate.entry.band === 'MW'
+          && Number.isFinite(candidate.rank) && candidate.frequencyErrorKHz <= 0.5)
+        .sort((a,b) => a.frequencyErrorKHz - b.frequencyErrorKHz
+          || b.rank - a.rank)
+        .slice(0,6);
+      if (distantMW.length) return {
+        kind: 'frequency-candidates', confidence:'unverified',
+        entries:distantMW.map(({entry,distance}) => ({entry,distance}))
+      };
+      return null;
+    }
     const best = candidates[0];
     const alternatives = candidates.slice(1).filter((candidate) =>
       Math.abs(candidate.nominalFrequencyKHz - best.nominalFrequencyKHz) < 0.001
     );
     let confidence = 'known';
-    if (best.entry.type === 'station' && best.entry.band === 'MW') confidence = 'likely';
+    if (best.entry.type === 'station' && best.entry.band === 'MW')
+      confidence = Number.isFinite(best.distance) && !best.entry.locationApproximate
+        ? 'likely' : 'cataloged';
     if (best.entry.type === 'station' && (best.entry.band === 'SW' || best.entry.band === 'LW')) {
       confidence = best.schedule?.active === true ? 'likely' : best.schedule?.active === false ? 'cataloged' : 'known';
     }
@@ -348,7 +369,12 @@
   }
 
   async function identifyAsync(kHz, options = {}) {
-    const shard = shardFor(kHz);
+    // A26 snapshots are historic after the October 2026 broadcast rollover.
+    // Never imply an old frequency schedule is a current-season identification.
+    const at = options.now instanceof Date ? options.now : new Date();
+    const inA26 = at >= new Date('2026-03-29T00:00:00Z')
+      && at < new Date('2026-10-25T00:00:00Z');
+    const shard = inA26 ? shardFor(kHz) : null;
     if (!shard) return identify(kHz, options);
     try {
       const entries = await loadShard(shard);

@@ -37,6 +37,30 @@
     source: station.source || 'FREQBEACON static AM catalog'
   }));
 
+  // Manually curated Mexican AM identification: a factual frequency/callsign
+  // cross-check from INE's October 2026 CDMX radio register (XEPH-AM 590)
+  // and the station's published Sabrosita brand. This is NOT RF proof.
+  // No external schedule, page scraping or API call occurs while identifying.
+  // Coordinates approximate the Mexico City locality, NOT the transmitter.
+  const curatedMexicoAm = [
+    freezeEntry({
+      type: 'station',
+      band: 'MW',
+      frequencyKHz: 590,
+      callsign: 'XEPH-AM',
+      name: 'Sabrosita 590',
+      location: 'Mexico City, Mexico (approximate)',
+      country: 'Mexico',
+      lat: 19.4326,
+      lon: -99.1332,
+      locationApproximate: true,
+      mode: 'AM',
+      categories: ['broadcast', 'tropical-music'],
+      description: 'XEPH-AM is listed at 590 kHz in Mexico City. Sabrosita is a published station format; this is a location-and-frequency candidate, not proof of the audio being heard.',
+      source: 'INE October 2026 Mexico City radio register, XEPH-AM 590 kHz; station public branding'
+    })
+  ];
+
   const mappedShortwave = stationSeeds
     .filter((station) => station.band === 'SW')
     .map((station) => freezeEntry({
@@ -279,6 +303,7 @@
 
   const entries = Object.freeze([
     ...mappedAm,
+    ...curatedMexicoAm,
     ...mappedShortwave,
     ...longwaveBroadcasts,
     ...fixedSignals,
@@ -290,6 +315,7 @@
     version: 4,
     generatedFrom: Object.freeze([
       'freqbeacon-zero-am-catalog.js',
+      'INE Mexico City 2026 factual station reference (XEPH-AM 590 kHz)',
       'stations.js static SW schedule seed',
       'A26 merged schedule static LW snapshot',
       'ham-bands.js',

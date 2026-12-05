@@ -37,9 +37,10 @@ assert.match(globe, /localCooldownUntil/);
 assert.match(globe, /els\.listenButton\.disabled = cooling/);
 
 const mature = candidateBudget(200, 10);
-assert.equal(mature.trusted, 6);
-assert.equal(mature.promotion, 4);
-assert.equal(mature.trusted + mature.promotion, mature.limit);
+assert.equal(mature.trusted, 7);
+assert.equal(mature.promotion, 2);
+assert.equal(mature.fresh, 1);
+assert.equal(mature.trusted + mature.promotion + mature.fresh, mature.limit);
 
 const viewportCss = source('freqbeacon-zero-viewport.css');
 const zeroHtml = source('freqbeacon-zero.html');
@@ -53,11 +54,10 @@ assert.doesNotMatch(viewportCss, /21dvh|\.zero-scope-shell \.scope\s*\{\s*height
   'Never crop the live waterfall on narrow Android screens');
 
 const controlFit = source('freqbeacon-zero-controls-fit.css');
-assert.match(zeroHtml, /freqbeacon-zero-controls-fit\\.css\\?v=1/);
-assert.match(controlFit, /\\.tuning-zone/);
-assert.match(controlFit, /\\.band-rail/);
-assert.match(controlFit, /\\.receiver-strip/);
-assert.doesNotMatch(controlFit, /#rfCanvas|\\.zero-scope-shell|\\.scope\\s*\\{|waterfallBins|wf_speed|aspect-ratio|object-fit/,
-  'Mobile controls stylesheet must never modify RF canvas, scope, waterfall geometry or protocol');
+assert.ok(zeroHtml.includes('freqbeacon-zero-controls-fit.css?v=1'));
+for (const selector of ['.tuning-zone','.band-rail','.receiver-strip'])
+  assert.ok(controlFit.includes(selector),'Control fit missing '+selector);
+for (const forbidden of ['#rfCanvas','.zero-scope-shell','aspect-ratio','object-fit','waterfallBins','wf_speed'])
+  assert.ok(!controlFit.includes(forbidden),'Controls must not change RF: '+forbidden);
 
 console.log('Zero receiver connection reliability checks passed.');

@@ -27,12 +27,14 @@ assert.equal(state.consecutiveFailures, 2);
 const warmupBudget = candidateBudget(0, 10);
 assert.equal(warmupBudget.promotion, 6);
 assert.equal(warmupBudget.trusted, 1);
+assert.equal(warmupBudget.fresh, 3);
 assert.equal(warmupBudget.limit, 10);
 
 const matureBudget = candidateBudget(200, 10);
-assert.equal(matureBudget.trusted, 6);
-assert.equal(matureBudget.promotion, 4);
-assert.equal(matureBudget.trusted + matureBudget.promotion, 10);
+assert.equal(matureBudget.trusted, 7);
+assert.equal(matureBudget.promotion, 2);
+assert.equal(matureBudget.fresh, 1, 'one proof slot must always remain for untested global receivers');
+assert.equal(matureBudget.trusted + matureBudget.promotion + matureBudget.fresh, 10);
 assert.equal(matureBudget.limit, 10);
 
 const ts = BigInt(proxySafeTimestamp('1700000000'));
