@@ -167,7 +167,9 @@
     if (Number.isFinite(result.distance)) details.push(`about ${Math.round(result.distance)} mi from receiver`);
     if (entry.classA) details.push('Class A / clear-channel');
     if (entry.type === 'station' && entry.band === 'MW' && result.confidence !== 'likely') {
-      details.push('receiver location unavailable · station not confirmed');
+      details.push(!Number.isFinite(result.distance)
+        ? 'receiver location unavailable · station not confirmed'
+        : 'approximate station location · station not confirmed');
     }
     const schedule = scheduleLabel(entry, result.schedule);
     if (schedule) details.push(schedule);
@@ -178,11 +180,19 @@
 
   function renderRange(result) {
     const range = result.range;
-    eyebrowEl.textContent = range.type === 'band' || range.type === 'broadcast-band' ? 'BAND' : 'SERVICE';
-    titleEl.textContent = range.name;
-    metaEl.textContent = [engine.formatRange(range), range.mode].filter(Boolean).join(' · ');
-    descriptionEl.textContent = range.description;
-    noteEl.textContent = `${engine.formatFrequency(result.frequencyKHz)} · local frequency guide`;
+    // Identify must answer the tuned frequency question, not pretend the
+    // band definition is an identification when the station catalog is thin.
+    const isMW = result.frequencyKHz >= 520 && result.frequencyKHz <= 1710
+      && (range.type === 'band' || range.type === 'broadcast-band');
+    eyebrowEl.textContent = isMW ? 'NO STATION MATCH' :
+      range.type === 'band' || range.type === 'broadcast-band' ? 'BAND GUIDE — NOT IDENTIFIED' : 'SERVICE';
+    titleEl.textContent = isMW ? engine.formatFrequency(result.frequencyKHz) : range.name;
+    metaEl.textContent = [range.name, range.mode].filter(Boolean).join(' · ');
+    descriptionEl.textContent = isMW
+      ? 'No station is listed on this frequency in the current local catalog for this receiver. That does not mean the channel is empty; station coverage is incomplete.'
+      : range.description;
+    noteEl.textContent = 'No receiver-audio identification performed · ' +
+      engine.formatFrequency(result.frequencyKHz);
   }
 
   function scheduleWindow(entry) {
