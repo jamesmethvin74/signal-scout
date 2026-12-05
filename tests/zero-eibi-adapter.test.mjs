@@ -59,7 +59,30 @@ assert.equal(fetchError.kind,'schedule-unavailable');
 const fixed = {kind:'exact',entry:{type:'signal',name:'Known fixed service'}};
 assert.equal((await build(reply({status:'ok',season:'B26',matches:[]}),fixed)
   .identifyAsync(9955)).kind,'exact');
-assert.equal((await build(reply({status:'ok',season:'B26',matches:[]})).identifyAsync(560)).kind,'range');
+assert.equal((await build(reply({status:'ok',season:'B26',matches:[]})).identifyAsync(560)).kind ,'no-schedule');
+
+// The permitted EiBi file also covers part of LW/MW. Never stop matching at
+// 2300 kHz or label an overseas MW schedule as proven reception.
+const mwRow = {...match,frequencyKHz:990,name:'International MW Service',itu:'IND'};
+const mwListed = await build(reply({status:'ok',season:'B26',matches:[mwRow]})).identifyAsync(990);
+assert.equal(mwListed.kind,'scheduled');
+assert.equal(mwListed.scope,'partial-international-mw-lw');
+assert.equal(mwListed.candidates[0].entry.name,'International MW Service');
+const lwRow = {...match,frequencyKHz:207,name:'Longwave Test Service',itu:'ISL'};
+const lwListed = await build(reply({status:'ok',season:'B26',matches:[lwRow]})).identifyAsync(207);
+assert.equal(lwListed.kind,'scheduled');
+assert.equal(lwListed.candidates[0].entry.frequencyKHz,207);
+const localMW={kind:'exact',entry:{type:'station',band:'MW',callsign:'LOCAL',
+  name:'Licensed local AM station'},confidence:'cataloged'};
+const preserved=await build(reply({status:'ok',season:'B26',matches:[mwRow]}),localMW)
+  .identifyAsync(990);
+assert.equal(preserved.entry.callsign,'LOCAL',
+  'EiBi overseas MW listing must not displace an existing local catalog match');
+const emptyMW=await build(reply({status:'ok',season:'B26',matches:[]})).identifyAsync(900);
+assert.equal(emptyMW.kind,'no-schedule');
+assert.equal(emptyMW.scope,'partial-international-mw-lw');
+assert.equal((await build(new Error('network down')).identifyAsync(900)).kind,'schedule-unavailable');
+assert.equal((await build(reply({status:'ok',season:'B26',matches:[]})).identifyAsync(100)).kind,'range');
 
 for (const marker of ['renderScheduled','renderNoSchedule','renderScheduleUnavailable',
   'CHECKING CURRENT SCHEDULE']) assert.ok(ui.includes(marker),'Missing UI status: '+marker);
