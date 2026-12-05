@@ -1,3 +1,4 @@
+import { VERIFIED_RECEIVER_SQL, verifiedReceiverCutoffs } from './receiver-health-policy.js';
 import { APPROVED_SDR_RECEIVERS } from './sdr-approved-receivers.js';
 
 export const KIWI_PUBLIC_DIRECTORY_URL =
@@ -313,14 +314,16 @@ function staticFallbackReceivers() {
 export async function cachedReceiverDirectory(env, options = {}) {
   await ensureSchema(env);
   const trustedOnly = options.trustedOnly !== false;
-  const cutoff = Date.now() - DISCOVERY_STALE_MS;
+  const cutoffs = verifiedReceiverCutoffs();
+  const gate = trustedOnly ? VERIFIED_RECEIVER_SQL : 'last_discovered_at>=?';
+  const bindValues = trustedOnly ? cutoffs : [cutoffs[1]];
   const result = await db(env).prepare(`
     SELECT id,name,location,country,lat,lon,upstream_host AS upstreamHost,hostname,protocol,version,
            receiver_type AS receiverType,antenna,trusted,last_success_at AS lastSuccessAt
     FROM receivers
-    WHERE last_discovered_at>=? ${trustedOnly ? 'AND trusted=1' : ''}
+    WHERE ${gate}
     ORDER BY country,location,name
-  `).bind(cutoff).all();
+  `).bind(...bindValues).all();
 
   const rows = (result?.results || []).map((receiver) => ({
     ...receiver,
@@ -329,7 +332,9 @@ export async function cachedReceiverDirectory(env, options = {}) {
     coverageKnown: false,
     source: KIWI_PUBLIC_DIRECTORY_SOURCE
   }));
-  return rows.length ? rows : staticFallbackReceivers();
+  // Never surface unproven static receivers as healthy. The legacy discovery
+  // fallback remains available only for explicitly non-trusted exploration.
+  return rows.length || trustedOnly ? rows : staticFallbackReceivers();
 }
 
 export async function cachedReceiverById(env, receiverId, options = {}) {
@@ -337,14 +342,15 @@ export async function cachedReceiverById(env, receiverId, options = {}) {
   const id = String(receiverId || '').trim();
   if (!id || id.length > 180) return null;
   const trustedOnly = options.trustedOnly !== false;
-  const cutoff = Date.now() - DISCOVERY_STALE_MS;
+  const cutoffs = verifiedReceiverCutoffs();
+  const gate = trustedOnly ? VERIFIED_RECEIVER_SQL : 'last_discovered_at>=?';
   const row = await db(env).prepare(`
     SELECT id,name,location,country,lat,lon,upstream_host AS upstreamHost,hostname,protocol,version,
            receiver_type AS receiverType,antenna,trusted,last_success_at AS lastSuccessAt
     FROM receivers
-    WHERE id=? AND last_discovered_at>=? ${trustedOnly ? 'AND trusted=1' : ''}
+    WHERE id=? AND ${gate}
     LIMIT 1
-  `).bind(id, cutoff).first();
+  `).bind(id, ...(trustedOnly ? cutoffs : [cutoffs[1]])).first();
   if (row) return row;
-  return staticFallbackReceivers().find((receiver) => receiver.id === id) || null;
+  return trustedOnly ? null : staticFallbackReceivers().find((receiver) => receiver.id === id) || null;
 }

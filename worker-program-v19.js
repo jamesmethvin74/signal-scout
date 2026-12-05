@@ -1,6 +1,6 @@
 import baseWorker from './worker-program-v18.js';
+import { VERIFIED_RECEIVER_SQL, verifiedReceiverCutoffs } from './receiver-health-policy.js';
 
-const TRUST_STALE_MS = 7 * 86400000;
 const DISCOVERY_STALE_MS = 14 * 86400000;
 
 function json(value, status = 200, headers = {}) {
@@ -94,9 +94,9 @@ async function trustedReceiverRows(env) {
            last_success_at AS lastSuccessAt,health_score AS healthScore,
            observations
     FROM receivers
-    WHERE trusted=1 AND last_success_at>=? AND last_discovered_at>=?
+    WHERE ${VERIFIED_RECEIVER_SQL}
     ORDER BY country,location,name,last_success_at DESC,health_score DESC
-  `).bind(now - TRUST_STALE_MS, now - DISCOVERY_STALE_MS).all();
+  `).bind(...verifiedReceiverCutoffs(now)).all();
   return result?.results || [];
 }
 
@@ -124,14 +124,15 @@ async function trustedReceiverFeedResponse(request, env) {
           country: receiver.country || '',
           receiverType: receiver.receiverType || 'KiwiSDR',
           antenna: receiver.antenna || '',
-          status: 'Previously verified',
+          status: 'Verified within 24h',
+           verifiedAt: receiver.lastSuccessAt ? new Date(Number(receiver.lastSuccessAt)).toISOString() : null,
           trusted: true
         }
       }));
 
     const headers = {
       'content-type': 'application/geo+json; charset=utf-8',
-      'cache-control': 'public, max-age=120, stale-while-revalidate=300'
+      'cache-control': 'no-store, max-age=0'
     };
     if (request.method === 'HEAD') return new Response(null, { status: 200, headers });
     return new Response(JSON.stringify({
@@ -141,7 +142,7 @@ async function trustedReceiverFeedResponse(request, env) {
       trustedEndpoints: rows.length,
       duplicatesCollapsed: Math.max(0, rows.length - features.length),
       generatedAt: new Date().toISOString(),
-      policy: 'trusted-only, physical-receiver-deduplicated'
+      policy: 'latest SND+W/F proof within 24h, physical-receiver-deduplicated'
     }), { status: 200, headers });
   } catch (error) {
     console.warn('FREQBEACON deduplicated trusted receiver feed failed', error?.message || error);

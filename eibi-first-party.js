@@ -4,6 +4,8 @@ const ORIGIN = 'http://www.eibispace.de/dx/';
 const README = ORIGIN + 'README.TXT';
 const MAX_BYTES = 5_000_000;
 const MIN_ROWS = 2_000;
+// v2 includes the permitted EiBi LW/MW range; older snapshots were SW-only.
+const CACHE_FORMAT_VERSION = 2;
 const RETRY_MS = 3 * 60 * 60 * 1000;
 const FRESH_MS = 24 * 60 * 60 * 1000;
 const KEEP_MS = 72 * 60 * 60 * 1000;
@@ -59,7 +61,7 @@ export function parseEiBi(csv) {
     if (row.length < 7) continue;
     const freq = Number(row[0].replace(',', '.'));
     const time = /^([0-2]\d[0-5]\d)-([0-2]\d[0-5]\d)$/.exec(row[1]);
-    if (!Number.isFinite(freq) || freq < 2300 || freq > 30000 || !time) continue;
+    if (!Number.isFinite(freq) || freq < 148 || freq > 30000 || !time) continue;
     const start = time[1], end = time[2];
     if (Number(start.slice(0, 2)) > 23 || Number(end.slice(0, 2)) > 24
       || (end.startsWith('24') && end !== '2400')) continue;
@@ -168,12 +170,13 @@ export async function refreshEiBiIfDue(env, now = new Date()) {
   const season = eibiSeason(now);
   const priorRaw = await metaValue(db, 'active');
   const prior = priorRaw ? JSON.parse(priorRaw) : null;
-  if (prior && prior.season === season.toUpperCase() && now.getTime() - prior.updatedAt < FRESH_MS) {
+  if (prior && prior.formatVersion === CACHE_FORMAT_VERSION && prior.season === season.toUpperCase()
+    && now.getTime() - prior.updatedAt < FRESH_MS) {
     return {status:'fresh', ...prior};
   }
   // Atomic attempt lease blocks duplicate updates from concurrent HTTP requests.
   const lease = await db.prepare(
-    "INSERT INTO freqbeacon_eibi_meta(name,value) VALUES('attempt',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value WHERE CAST(freqbeacon_eibi_meta.value AS INTEGER) < ?"
+    "INSERT INTO freqbeacon_eibi_meta(name,value) VALUES('attempt-v2',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value WHERE CAST(freqbeacon_eibi_meta.value AS INTEGER) < ?"
   ).bind(String(now.getTime()), String(now.getTime() - RETRY_MS)).run();
   if (!lease.meta?.changes) return {status:'backoff'};
 
@@ -199,7 +202,7 @@ export async function refreshEiBiIfDue(env, now = new Date()) {
         .bind(...values).run();
     }
     const details = {
-      season: season.toUpperCase(), snapshot, updatedAt: now.getTime(), rowCount: rows.length,
+      season: season.toUpperCase(), snapshot, formatVersion:CACHE_FORMAT_VERSION, updatedAt: now.getTime(), rowCount: rows.length,
       frequencyCount: distinctFrequencies, sha256: hash, source: csvUrl, terms: README,
       attribution:'EiBi shortwave schedules by Eike Bierwirth'
     };
@@ -228,17 +231,19 @@ export async function eibiResponse(request, env) {
   const raw = await metaValue(db, 'active');
   const info = raw ? JSON.parse(raw) : null;
   const now = new Date();
-  const current = info?.season === eibiSeason(now).toUpperCase()
+  const current = info?.formatVersion === CACHE_FORMAT_VERSION
+    && info?.season === eibiSeason(now).toUpperCase()
     && now.getTime() - info.updatedAt < KEEP_MS;
   if (url.pathname === '/api/eibi/status') return json({
     status:current?'ready':'unavailable',season:info?.season||null,updatedAt:info?.updatedAt||null,
+    formatVersion:info?.formatVersion||null,
     rowCount:info?.rowCount||0,source:info?.source||null,attribution:info?.attribution||null,
     currentSeason:eibiSeason(now).toUpperCase()
   });
   const frequency = Number(url.searchParams.get('frequency'));
   const atText = url.searchParams.get('at');
   const at = atText ? new Date(atText) : now;
-  if (!Number.isFinite(frequency) || frequency < 2300 || frequency > 30000
+  if (!Number.isFinite(frequency) || frequency < 148 || frequency > 30000
     || !Number.isFinite(at.getTime()) || Math.abs(at.getTime()-now.getTime()) > 45*86400000) {
     return json({status:'error',message:'Invalid EiBi frequency/time'},400);
   }
