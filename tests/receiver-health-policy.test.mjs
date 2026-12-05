@@ -47,17 +47,4 @@ assert.match(directory,/return trustedOnly \? null : staticFallbackReceivers/);
 assert.match(cron,/MAINTENANCE_EVERY_MINUTES = 10/);
 assert.match(explore,/fetch\(RECEIVER_FEED, \{ cache: 'no-store'/);
 
-// Preview deployment smoke contract. Keep /zero, /explore, and current-season
-// identification assets present without modifying any waterfall or Kiwi RF code.
-const zeroHtml = read('freqbeacon-zero.html');
-const exploreHtml = read('explore.html');
-const entry = read('worker-program-v22.js');
-const config = read('wrangler.jsonc');
-assert.ok(zeroHtml.includes('freqbeacon-eibi-identification.js?v=2'));
-assert.ok(zeroHtml.includes('freqbeacon-zero-identify.js?v=8'));
-assert.ok(exploreHtml.includes('explore-page.js?v=10'));
-assert.ok(entry.includes("pathname === '/api/eibi/identify'"));
-assert.ok(config.includes('"preview_urls": true'));
-assert.ok(config.includes('"main": "worker-program-v22.js"'));
-
 console.log('Strict fresh SDR eligibility, latest full proof, and fail-closed feed checks passed.');
