@@ -207,10 +207,25 @@
   }
 
   function unverifiedCatalogCandidate(result) {
-    const known = result?.guide;
+    const known = result?.guide || result;
+    if (known?.kind === 'frequency-candidates') {
+      return 'Same-channel references (not receiver-confirmed): ' +
+        (known.entries || []).slice(0,4).map(item =>
+          String(item.entry?.callsign || item.entry?.name || 'unknown') +
+          (item.entry?.location ? ' — ' + item.entry.location : '')
+        ).join(' | ');
+    }
     if (known?.kind !== 'exact' || known.entry?.type !== 'station') return '';
     return 'Static catalog candidate: ' + String(known.entry.name || 'unknown station')
       + ' (not confirmed by the current schedule)';
+  }
+
+  function renderFrequencyCandidates(result) {
+    eyebrowEl.textContent = 'UNVERIFIED FREQUENCY CANDIDATES';
+    titleEl.textContent = engine.formatFrequency(result.frequencyKHz);
+    metaEl.textContent = 'Station registry references · not an audio identification';
+    descriptionEl.textContent = 'The catalog has stations assigned to this frequency, but none is a strong geographic match for the selected SDR. These names are possible references, not proof of what is being received.';
+    noteEl.textContent = unverifiedCatalogCandidate(result);
   }
 
   function renderScheduled(result) {
@@ -267,6 +282,7 @@
   function render(result) {
     if (!result) return;
     if (result.kind === 'exact') renderExact(result);
+    else if (result.kind === 'frequency-candidates') renderFrequencyCandidates(result);
     else if (result.kind === 'scheduled') renderScheduled(result);
     else if (result.kind === 'no-schedule') renderNoSchedule(result);
     else if (result.kind === 'schedule-unavailable') renderScheduleUnavailable(result);
