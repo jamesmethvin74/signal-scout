@@ -9,14 +9,17 @@
   function station(row, season) {
     const utility = row.type === 'service';
     const name = String(row.name || '').trim();
+    const frequencyKHz = Number(row.frequencyKHz);
+    const band = frequencyKHz < 300 ? 'LW' : frequencyKHz < 2300 ? 'MW' : 'SW';
+    const bandCategory = band === 'SW' ? 'shortwave' : band === 'LW' ? 'longwave' : 'mediumwave';
     return {
       type: utility ? 'service' : 'station',
-      band: 'SW', frequencyKHz: Number(row.frequencyKHz),
+      band, frequencyKHz,
       name, mode: utility ? 'Varies' : 'AM',
       country: row.itu || '', location: row.itu ? 'Origin: ' + row.itu : '',
       language: ({E:'English',F:'French',D:'German',S:'Spanish'})[row.language] || row.language || '', start: row.start, end: row.end, days: row.days,
       target: row.target || '',
-      categories: utility ? ['shortwave','utility'] : ['shortwave','broadcast','international'],
+      categories: utility ? [bandCategory,'utility'] : [bandCategory,'broadcast','international'],
       description: 'EiBi ' + season + ' schedule: ' + row.start + '–' + row.end
         + ' UTC' + (row.days ? ' (' + row.days + ')' : '')
         + (row.target ? '. Target: ' + row.target : '')
