@@ -88,8 +88,8 @@ assert.equal((await build(reply({status:'ok',season:'B26',matches:[]})).identify
 
 for (const marker of ['renderScheduled','renderNoSchedule','renderScheduleUnavailable',
   'CHECKING CURRENT SCHEDULE']) assert.ok(ui.includes(marker),'Missing UI status: '+marker);
-for (const version of ['freqbeacon-identification-engine.js?v=5',
-  'freqbeacon-eibi-identification.js?v=2','freqbeacon-zero-identify.js?v=9'])
+for (const version of ['freqbeacon-identification-engine.js?v=6',
+  'freqbeacon-eibi-identification.js?v=3','freqbeacon-zero-identify.js?v=10'])
   assert.ok(html.includes(version),'Stale Zero asset link: '+version);
 assert.ok(read('freqbeacon-identification-engine.js').includes('const shard = inA26 ? shardFor(kHz) : null'));
 
