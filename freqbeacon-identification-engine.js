@@ -198,7 +198,7 @@
   }
 
   function exactMatch(kHz, receiver, now = new Date(), extraEntries = []) {
-    const candidates = mergeEntries(extraEntries)
+    const allScored = mergeEntries(extraEntries)
       .filter((entry) => Number.isFinite(Number(entry.frequencyKHz)))
       .map((entry) => {
         const nominalFrequencyKHz = Number(entry.frequencyKHz);
@@ -219,7 +219,8 @@
           matchToleranceKHz
         };
       })
-      .filter(Boolean)
+      .filter(Boolean);
+    const candidates = allScored
       .filter((candidate) => {
         if (candidate.entry.type !== 'station' || candidate.entry.band !== 'MW') return Number.isFinite(candidate.rank);
         // Missing selected-receiver coordinates must not erase *all* known
@@ -236,7 +237,22 @@
         || String(a.entry.name || '').localeCompare(String(b.entry.name || ''))
       );
 
-    if (!candidates.length) return null;
+    if (!candidates.length) {
+      // A cataloged frequency is not an identification if every station is
+      // far outside the selected receiver's plausible range. Still report
+      // the actual same-frequency *candidates* rather than the generic band.
+      const distantMW = allScored
+        .filter((candidate) => candidate.entry.type === 'station' && candidate.entry.band === 'MW'
+          && Number.isFinite(candidate.rank) && candidate.frequencyErrorKHz <= 0.5)
+        .sort((a,b) => a.frequencyErrorKHz - b.frequencyErrorKHz
+          || b.rank - a.rank)
+        .slice(0,6);
+      if (distantMW.length) return {
+        kind: 'frequency-candidates', confidence:'unverified',
+        entries:distantMW.map(({entry,distance}) => ({entry,distance}))
+      };
+      return null;
+    }
     const best = candidates[0];
     const alternatives = candidates.slice(1).filter((candidate) =>
       Math.abs(candidate.nominalFrequencyKHz - best.nominalFrequencyKHz) < 0.001
